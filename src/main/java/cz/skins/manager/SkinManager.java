@@ -24,13 +24,11 @@ public class SkinManager {
     private final File skinsFile;
     private final File playerDataFolder;
 
-    // Rychla in-memory cache pro minimalni zatez serveru
     private final Map<String, SkinData> skins = new LinkedHashMap<>();
     private final Map<UUID, String> activePlayerSkins = new ConcurrentHashMap<>();
     private final Map<UUID, Set<String>> playerFavorites = new ConcurrentHashMap<>();
     private final Map<UUID, Set<ProfileProperty>> originalTextures = new ConcurrentHashMap<>();
 
-    // Docasne stavy pro potvrzeni mazani (5s) a prejmenovani v chatu
     private final Map<UUID, PendingDelete> pendingDeletes = new ConcurrentHashMap<>();
     private final Map<UUID, String> pendingRenames = new ConcurrentHashMap<>();
 
@@ -96,8 +94,6 @@ public class SkinManager {
         }
     }
 
-    // --- Sprava skinu ---
-
     public Collection<SkinData> getAllSkins() {
         return Collections.unmodifiableCollection(skins.values());
     }
@@ -140,8 +136,6 @@ public class SkinManager {
         return true;
     }
 
-    // --- Aplikace skinu na hrace ---
-
     public void cacheOriginalTextures(Player player) {
         originalTextures.computeIfAbsent(player.getUniqueId(), uuid -> {
             Set<ProfileProperty> props = new HashSet<>();
@@ -164,7 +158,6 @@ public class SkinManager {
             profile.setTextures(textures);
             player.setPlayerProfile(profile);
 
-            // Aktualizace viditelnosti pro ostatni hrace na serveru
             refreshPlayerForOthers(player);
 
             activePlayerSkins.put(player.getUniqueId(), skinData.getId());
@@ -199,6 +192,34 @@ public class SkinManager {
         }
     }
 
+    /**
+     * Znovu aplikuje aktivni ulozeny skin hrace (napr. po smrti, respawnu, zmene dimenze nebo gamemodu).
+     */
+    public void reapplyActiveSkin(Player player) {
+        if (player == null || !player.isOnline()) return;
+        String activeId = activePlayerSkins.get(player.getUniqueId());
+        if (activeId == null || activeId.isBlank()) return;
+
+        SkinData skin = getSkin(activeId);
+        if (skin == null) return;
+
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (player.isOnline()) {
+                try {
+                    PlayerProfile profile = player.getPlayerProfile();
+                    PlayerTextures textures = profile.getTextures();
+                    URL url = URI.create(skin.getUrl()).toURL();
+                    textures.setSkin(url, skin.getModel());
+                    profile.setTextures(textures);
+                    player.setPlayerProfile(profile);
+                    refreshPlayerForOthers(player);
+                } catch (Exception e) {
+                    plugin.getLogger().warning("Nepodarilo se znovu aplikovat skin '" + skin.getId() + "': " + e.getMessage());
+                }
+            }
+        });
+    }
+
     private void refreshPlayerForOthers(Player target) {
         for (Player online : Bukkit.getOnlinePlayers()) {
             if (!online.equals(target) && online.canSee(target)) {
@@ -217,8 +238,6 @@ public class SkinManager {
         float pitch = (float) plugin.getConfig().getDouble("gui.skin-change-sound.pitch", 1.2);
         plugin.getNexoHook().playSound(player, soundName, volume, pitch);
     }
-
-    // --- PlayerData (UUID.yml) ---
 
     public void loadPlayerData(Player player) {
         UUID uuid = player.getUniqueId();
@@ -241,6 +260,7 @@ public class SkinManager {
             playerFavorites.put(uuid, favSet);
 
             if (activeId != null && !activeId.isBlank()) {
+                activePlayerSkins.put(uuid, activeId.toLowerCase(Locale.ROOT));
                 SkinData skin = getSkin(activeId);
                 if (skin != null) {
                     Bukkit.getScheduler().runTask(plugin, () -> {
@@ -301,8 +321,6 @@ public class SkinManager {
         }
     }
 
-    // --- Oblibene skiny ---
-
     public boolean isFavorite(UUID uuid, String skinId) {
         return playerFavorites.getOrDefault(uuid, Set.of()).contains(skinId.toLowerCase(Locale.ROOT));
     }
@@ -334,8 +352,6 @@ public class SkinManager {
         return result;
     }
 
-    // --- Potvrzovani mazani (5s) & Prejmenovani ---
-
     public boolean checkOrStartDeleteConfirmation(UUID uuid, String skinId) {
         String key = skinId.toLowerCase(Locale.ROOT);
         PendingDelete existing = pendingDeletes.get(uuid);
@@ -359,7 +375,7 @@ public class SkinManager {
                     p.sendMessage(TextUtil.parse(prefix + msg));
                 }
             }
-        }, 102L); // ~5 sekund
+        }, 102L);
         return false;
     }
 
