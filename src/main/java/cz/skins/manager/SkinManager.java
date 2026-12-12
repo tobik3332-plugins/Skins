@@ -13,8 +13,10 @@ import org.bukkit.profile.PlayerTextures;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.net.URI;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -25,12 +27,16 @@ public class SkinManager {
     private final File playerDataFolder;
 
     private final Map<String, SkinData> skins = new LinkedHashMap<>();
+    private final Map<String, ProfileProperty> texturePropertyCache = new ConcurrentHashMap<>();
     private final Map<UUID, String> activePlayerSkins = new ConcurrentHashMap<>();
     private final Map<UUID, Set<String>> playerFavorites = new ConcurrentHashMap<>();
     private final Map<UUID, Set<ProfileProperty>> originalTextures = new ConcurrentHashMap<>();
 
     private final Map<UUID, PendingDelete> pendingDeletes = new ConcurrentHashMap<>();
     private final Map<UUID, String> pendingRenames = new ConcurrentHashMap<>();
+
+    private Method refreshPlayerMethod;
+    private boolean refreshMethodResolved = false;
 
     public SkinManager(SkinsPlugin plugin) {
         this.plugin = plugin;
@@ -47,6 +53,7 @@ public class SkinManager {
             plugin.saveResource("skins.yml", false);
         }
         skins.clear();
+        texturePropertyCache.clear();
         YamlConfiguration config = YamlConfiguration.loadConfiguration(skinsFile);
         ConfigurationSection section = config.getConfigurationSection("skins");
         if (section != null) {
@@ -57,9 +64,29 @@ public class SkinManager {
                 PlayerTextures.SkinModel model = "SLIM".equalsIgnoreCase(modelStr)
                         ? PlayerTextures.SkinModel.SLIM
                         : PlayerTextures.SkinModel.CLASSIC;
-                skins.put(key.toLowerCase(Locale.ROOT), new SkinData(key, displayName, url, model));
+                SkinData data = new SkinData(key, displayName, url, model);
+                skins.put(key.toLowerCase(Locale.ROOT), data);
+                buildTextureProperty(data);
             }
         }
+    }
+
+    private ProfileProperty buildTextureProperty(SkinData skinData) {
+        String cacheKey = skinData.getUrl() + "|" + skinData.getModel().name();
+        return texturePropertyCache.computeIfAbsent(cacheKey, k -> {
+            long timestamp = System.currentTimeMillis();
+            String modelMeta = skinData.getModel() == PlayerTextures.SkinModel.SLIM
+                    ? ",\"metadata\":{\"model\":\"slim\"}"
+                    : "";
+            String json = "{\"timestamp\":" + timestamp
+                    + ",\"textures\":{\"SKIN\":{\"url\":\"" + escapeJson(skinData.getUrl()) + "\"" + modelMeta + "}}}";
+            String base64 = Base64.getEncoder().encodeToString(json.getBytes(StandardCharsets.UTF_8));
+            return new ProfileProperty("textures", base64);
+        });
+    }
+
+    private String escapeJson(String s) {
+        return s.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
     public void saveSkinsAsync() {
@@ -74,7 +101,7 @@ public class SkinManager {
             try {
                 config.save(skinsFile);
             } catch (IOException e) {
-                plugin.getLogger().severe("Chyba pri ukladani skins.yml: " + e.getMessage());
+                plugin.getLogger().severe("Chyba při ukládání skins.yml: " + e.getMessage());
             }
         });
     }
@@ -90,7 +117,7 @@ public class SkinManager {
         try {
             config.save(skinsFile);
         } catch (IOException e) {
-            plugin.getLogger().severe("Chyba pri ukladani skins.yml: " + e.getMessage());
+            plugin.getLogger().severe("Chyba při ukládání skins.yml: " + e.getMessage());
         }
     }
 
@@ -115,6 +142,7 @@ public class SkinManager {
         }
         SkinData data = new SkinData(cleanId, rawDisplayName, urlString, model);
         skins.put(cleanId, data);
+        buildTextureProperty(data);
         saveSkinsAsync();
         return true;
     }
@@ -151,14 +179,9 @@ public class SkinManager {
     public boolean applySkin(Player player, SkinData skinData, boolean playSound) {
         try {
             cacheOriginalTextures(player);
-            PlayerProfile profile = player.getPlayerProfile();
-            PlayerTextures textures = profile.getTextures();
-            URL url = URI.create(skinData.getUrl()).toURL();
-            textures.setSkin(url, skinData.getModel());
-            profile.setTextures(textures);
-            player.setPlayerProfile(profile);
-
-            refreshPlayerForOthers(player);
+            if (!applyProfileTexture(player, skinData)) {
+                return false;
+            }
 
             activePlayerSkins.put(player.getUniqueId(), skinData.getId());
             savePlayerDataAsync(player.getUniqueId());
@@ -168,9 +191,27 @@ public class SkinManager {
             }
             return true;
         } catch (Exception e) {
-            plugin.getLogger().warning("Nepodarilo se aplikovat skin '" + skinData.getId() + "': " + e.getMessage());
+            plugin.getLogger().warning("Nepodařilo se aplikovat skin '" + skinData.getId() + "': " + e.getMessage());
             return false;
         }
+    }
+
+    private boolean applyProfileTexture(Player player, SkinData skinData) {
+        PlayerProfile profile = player.getPlayerProfile();
+        ProfileProperty cachedProp = buildTextureProperty(skinData);
+        profile.setProperty(cachedProp);
+
+        try {
+            PlayerTextures textures = profile.getTextures();
+            URL url = URI.create(skinData.getUrl()).toURL();
+            textures.setSkin(url, skinData.getModel());
+            profile.setTextures(textures);
+        } catch (Exception ignored) {
+        }
+
+        player.setPlayerProfile(profile);
+        refreshPlayerVisual(player);
+        return true;
     }
 
     public void clearSkin(Player player, boolean playSound) {
@@ -182,7 +223,7 @@ public class SkinManager {
             profile.setProperties(savedOriginal);
         }
         player.setPlayerProfile(profile);
-        refreshPlayerForOthers(player);
+        refreshPlayerVisual(player);
 
         activePlayerSkins.remove(player.getUniqueId());
         savePlayerDataAsync(player.getUniqueId());
@@ -193,7 +234,7 @@ public class SkinManager {
     }
 
     /**
-     * Znovu aplikuje aktivni ulozeny skin hrace (napr. po smrti, respawnu, zmene dimenze nebo gamemodu).
+     * Lehce obnovi profil/entitu hrace bez zbytecneho zatezovani serveru.
      */
     public void reapplyActiveSkin(Player player) {
         if (player == null || !player.isOnline()) return;
@@ -203,28 +244,28 @@ public class SkinManager {
         SkinData skin = getSkin(activeId);
         if (skin == null) return;
 
-        Bukkit.getScheduler().runTask(plugin, () -> {
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (player.isOnline()) {
-                try {
-                    PlayerProfile profile = player.getPlayerProfile();
-                    PlayerTextures textures = profile.getTextures();
-                    URL url = URI.create(skin.getUrl()).toURL();
-                    textures.setSkin(url, skin.getModel());
-                    profile.setTextures(textures);
-                    player.setPlayerProfile(profile);
-                    refreshPlayerForOthers(player);
-                } catch (Exception e) {
-                    plugin.getLogger().warning("Nepodarilo se znovu aplikovat skin '" + skin.getId() + "': " + e.getMessage());
-                }
+                applyProfileTexture(player, skin);
             }
-        });
+        }, 2L);
     }
 
-    private void refreshPlayerForOthers(Player target) {
-        for (Player online : Bukkit.getOnlinePlayers()) {
-            if (!online.equals(target) && online.canSee(target)) {
-                online.hidePlayer(plugin, target);
-                online.showPlayer(plugin, target);
+    private void refreshPlayerVisual(Player player) {
+        if (!refreshMethodResolved) {
+            refreshMethodResolved = true;
+            try {
+                Method m = player.getClass().getDeclaredMethod("refreshPlayer");
+                m.setAccessible(true);
+                refreshPlayerMethod = m;
+            } catch (Exception ignored) {
+                refreshPlayerMethod = null;
+            }
+        }
+        if (refreshPlayerMethod != null) {
+            try {
+                refreshPlayerMethod.invoke(player);
+            } catch (Exception ignored) {
             }
         }
     }
@@ -265,7 +306,7 @@ public class SkinManager {
                 if (skin != null) {
                     Bukkit.getScheduler().runTask(plugin, () -> {
                         if (player.isOnline()) {
-                            applySkin(player, skin, false);
+                            applyProfileTexture(player, skin);
                         }
                     });
                 }
@@ -274,12 +315,23 @@ public class SkinManager {
     }
 
     public void unloadPlayerData(UUID uuid) {
-        savePlayerDataSync(uuid);
-        activePlayerSkins.remove(uuid);
-        playerFavorites.remove(uuid);
+        String activeId = activePlayerSkins.remove(uuid);
+        List<String> favs = new ArrayList<>(playerFavorites.remove(uuid) != null ? playerFavorites.get(uuid) : Set.of());
         originalTextures.remove(uuid);
         pendingDeletes.remove(uuid);
         pendingRenames.remove(uuid);
+
+        File file = new File(playerDataFolder, uuid + ".yml");
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            YamlConfiguration cfg = new YamlConfiguration();
+            cfg.set("active-skin", activeId);
+            cfg.set("favorites", favs);
+            try {
+                cfg.save(file);
+            } catch (IOException e) {
+                plugin.getLogger().warning("Chyba při ukládání playerdata pro " + uuid + ": " + e.getMessage());
+            }
+        });
     }
 
     public void savePlayerDataAsync(UUID uuid) {
@@ -294,7 +346,7 @@ public class SkinManager {
             try {
                 cfg.save(file);
             } catch (IOException e) {
-                plugin.getLogger().warning("Chyba pri ukladani playerdata pro " + uuid + ": " + e.getMessage());
+                plugin.getLogger().warning("Chyba při ukládání playerdata pro " + uuid + ": " + e.getMessage());
             }
         });
     }
@@ -310,7 +362,7 @@ public class SkinManager {
         try {
             cfg.save(file);
         } catch (IOException e) {
-            plugin.getLogger().warning("Chyba pri ukladani playerdata pro " + uuid + ": " + e.getMessage());
+            plugin.getLogger().warning("Chyba při ukládání playerdata pro " + uuid + ": " + e.getMessage());
         }
     }
 
