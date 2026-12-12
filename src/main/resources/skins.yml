@@ -1,0 +1,9 @@
+# Zde se ukladaji vsechny pridane skiny.
+# Format:
+# skins:
+#   id_skinu:
+#     display-name: "&bMuj Skin"
+#     url: "https://textures.minecraft.net/texture/..."
+#     model: "CLASSIC" # nebo SLIM
+
+skins: {}
