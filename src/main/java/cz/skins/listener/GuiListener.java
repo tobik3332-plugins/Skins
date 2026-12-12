@@ -114,10 +114,6 @@ public class GuiListener implements Listener {
         }
     }
 
-    /**
-     * Spusti prikaz s pravy konzole pres tichy CommandSender (nezahlcuje konzoli serveru)
-     * nebo primo jako hrac.
-     */
     private void executeConfiguredCommand(Player player, String rawCommand, boolean silentConsole) {
         String parsed = rawCommand.replace("%player%", player.getName());
         if (parsed.startsWith("/")) {
@@ -126,7 +122,6 @@ public class GuiListener implements Listener {
 
         if (silentConsole) {
             CommandSender silentSender = Bukkit.createCommandSender(feedback -> {
-                // Tichy odberatel zprav - nic nevypisuje do konzole
             });
             Bukkit.dispatchCommand(silentSender, parsed);
         } else {
@@ -146,7 +141,6 @@ public class GuiListener implements Listener {
             String msgKey = added ? "messages.favorite-added" : "messages.favorite-removed";
             sendPrefixed(player, plugin.getConfig().getString(msgKey, "").replace("%skin%", skin.getDisplayName()));
 
-            // Obnoveni aktualni stranky GUI
             if (holder.getType() == GuiManager.GuiType.FAVORITES) {
                 plugin.getGuiManager().openFavoritesGui(player, holder.getPage());
             } else if (holder.getType() == GuiManager.GuiType.DATABASE) {
@@ -155,6 +149,11 @@ public class GuiListener implements Listener {
         } else {
             if (!player.hasPermission("skins.set")) {
                 sendPrefixed(player, plugin.getConfig().getString("messages.no-permission", ""));
+                return;
+            }
+            if (!plugin.getSkinManager().canUseSkin(player, skin)) {
+                sendPrefixed(player, plugin.getConfig().getString("messages.no-skin-permission", "")
+                        .replace("%skin%", skin.getDisplayName()));
                 return;
             }
             player.closeInventory();
