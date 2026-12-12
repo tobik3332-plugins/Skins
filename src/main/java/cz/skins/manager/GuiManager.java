@@ -19,11 +19,24 @@ import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
 
+import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 public class GuiManager {
+
+    private static final Collator CZECH_COLLATOR = Collator.getInstance(Locale.forLanguageTag("cs-CZ"));
+
+    static {
+        CZECH_COLLATOR.setStrength(Collator.SECONDARY);
+    }
+
+    private static final Comparator<SkinData> ALPHABETICAL_COMPARATOR = Comparator
+            .comparing((SkinData skin) -> TextUtil.stripColors(skin.getDisplayName()), CZECH_COLLATOR)
+            .thenComparing(SkinData::getId, CZECH_COLLATOR);
 
     public enum GuiType {
         MAIN,
@@ -111,7 +124,8 @@ public class GuiManager {
         ConfigurationSection sec = plugin.getConfig().getConfigurationSection("gui.favorites");
         if (sec == null) return;
 
-        List<SkinData> favorites = plugin.getSkinManager().getFavoriteSkins(player.getUniqueId());
+        List<SkinData> favorites = new ArrayList<>(plugin.getSkinManager().getFavoriteSkins(player.getUniqueId()));
+        favorites.sort(ALPHABETICAL_COMPARATOR);
         openPagedSkinGui(player, GuiType.FAVORITES, sec, favorites, page, "gui.favorites.custom-items");
     }
 
@@ -120,6 +134,7 @@ public class GuiManager {
         if (sec == null) return;
 
         List<SkinData> allSkins = new ArrayList<>(plugin.getSkinManager().getAllSkins());
+        allSkins.sort(ALPHABETICAL_COMPARATOR);
         openPagedSkinGui(player, GuiType.DATABASE, sec, allSkins, page, "gui.database.custom-items");
     }
 
