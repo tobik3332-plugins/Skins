@@ -10,15 +10,17 @@ public class SkinData {
     private final PlayerTextures.SkinModel model;
     private final String textureValue;
     private final String textureSignature;
+    private final String permission;
 
     public SkinData(String id, String displayName, String url, PlayerTextures.SkinModel model,
-                    String textureValue, String textureSignature) {
+                    String textureValue, String textureSignature, String permission) {
         this.id = id;
         this.displayName = displayName;
         this.url = url;
         this.model = model;
         this.textureValue = textureValue;
         this.textureSignature = textureSignature;
+        this.permission = (permission != null && !permission.isBlank()) ? permission.trim() : null;
     }
 
     public String getId() {
@@ -47,6 +49,10 @@ public class SkinData {
 
     public String getTextureSignature() {
         return textureSignature;
+    }
+
+    public String getPermission() {
+        return permission;
     }
 
     public boolean hasSignedTexture() {
