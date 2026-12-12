@@ -1,0 +1,57 @@
+name: Build Skins Plugin
+
+on:
+  push:
+    branches: [ "**" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Calculate dynamic build version (X.Y.Z)
+        id: version
+        run: |
+          RUN_NUM=${{ github.run_number }}
+          PADDED=$(printf "%03d" $RUN_NUM)
+          LEN=${#PADDED}
+          Z=${PADDED: -1}
+          Y=${PADDED: -2:1}
+          X=${PADDED:0:$((LEN-2))}
+          VERSION="${X}.${Y}.${Z}"
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "Calculated version: Skins-$VERSION.jar (Build #$RUN_NUM)"
+
+      - name: Build with Maven
+        run: mvn -B package -Drevision=${{ steps.version.outputs.version }}
+
+      - name: Upload JAR Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Skins-${{ steps.version.outputs.version }}
+          path: target/Skins-${{ steps.version.outputs.version }}.jar
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: Skins v${{ steps.version.outputs.version }}
+          files: target/Skins-${{ steps.version.outputs.version }}.jar
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
