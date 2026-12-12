@@ -73,6 +73,7 @@ public class AskinCommand implements CommandExecutor, TabCompleter {
         String rawName = args[1];
         String urlStr = args[2];
         String modelStr = args[3];
+        String permission = args.length >= 5 ? args[4] : null;
 
         try {
             URI uri = URI.create(urlStr);
@@ -105,12 +106,19 @@ public class AskinCommand implements CommandExecutor, TabCompleter {
         send(sender, plugin.getConfig().getString("messages.skin-generating", "")
                 .replace("%skin%", rawName));
 
-        plugin.getSkinManager().addSkinAsync(rawName, urlStr, model).thenAccept(success ->
+        plugin.getSkinManager().addSkinAsync(rawName, urlStr, model, permission).thenAccept(success ->
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     if (success) {
-                        send(sender, plugin.getConfig().getString("messages.skin-added", "")
-                                .replace("%skin%", rawName)
-                                .replace("%model%", model.name().toLowerCase(Locale.ROOT)));
+                        if (permission != null && !permission.isBlank()) {
+                            send(sender, plugin.getConfig().getString("messages.skin-added-perm", "")
+                                    .replace("%skin%", rawName)
+                                    .replace("%model%", model.name().toLowerCase(Locale.ROOT))
+                                    .replace("%permission%", permission));
+                        } else {
+                            send(sender, plugin.getConfig().getString("messages.skin-added", "")
+                                    .replace("%skin%", rawName)
+                                    .replace("%model%", model.name().toLowerCase(Locale.ROOT)));
+                        }
                     } else {
                         send(sender, plugin.getConfig().getString("messages.skin-generate-failed", "")
                                 .replace("%skin%", rawName));
@@ -266,6 +274,10 @@ public class AskinCommand implements CommandExecutor, TabCompleter {
             completions.add("classic");
             completions.add("slim");
             return filter(completions, args[3]);
+        }
+
+        if (args.length == 5 && sub.equals("addskin") && sender.hasPermission("skins.admin.add")) {
+            return List.of("<permise>");
         }
 
         return List.of();
