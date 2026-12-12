@@ -72,10 +72,11 @@ public class SkinManager {
                 String modelStr = section.getString(key + ".model", "CLASSIC");
                 String value = section.getString(key + ".value", "");
                 String signature = section.getString(key + ".signature", "");
+                String permission = section.getString(key + ".permission", "");
                 PlayerTextures.SkinModel model = "SLIM".equalsIgnoreCase(modelStr)
                         ? PlayerTextures.SkinModel.SLIM
                         : PlayerTextures.SkinModel.CLASSIC;
-                SkinData data = new SkinData(key, displayName, url, model, value, signature);
+                SkinData data = new SkinData(key, displayName, url, model, value, signature, permission);
                 skins.put(key.toLowerCase(Locale.ROOT), data);
                 if (data.hasSignedTexture()) {
                     signedPropertyCache.put(key.toLowerCase(Locale.ROOT),
@@ -102,6 +103,7 @@ public class SkinManager {
             config.set(path + ".model", data.getModel().name());
             config.set(path + ".value", data.getTextureValue());
             config.set(path + ".signature", data.getTextureSignature());
+            config.set(path + ".permission", data.getPermission() != null ? data.getPermission() : "");
         }
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             try {
@@ -121,6 +123,7 @@ public class SkinManager {
             config.set(path + ".model", data.getModel().name());
             config.set(path + ".value", data.getTextureValue());
             config.set(path + ".signature", data.getTextureSignature());
+            config.set(path + ".permission", data.getPermission() != null ? data.getPermission() : "");
         }
         try {
             config.save(skinsFile);
@@ -143,6 +146,15 @@ public class SkinManager {
         return skins.containsKey(cleanId);
     }
 
+    public boolean canUseSkin(Player player, SkinData skinData) {
+        if (player == null || skinData == null) return false;
+        String perm = skinData.getPermission();
+        if (perm == null || perm.isBlank()) {
+            return true;
+        }
+        return player.hasPermission(perm);
+    }
+
     private String sanitizeId(String rawDisplayName) {
         String cleanId = TextUtil.stripColors(rawDisplayName)
                 .replaceAll("[^a-zA-Z0-9_-]", "_")
@@ -153,11 +165,8 @@ public class SkinManager {
         return cleanId;
     }
 
-    /**
-     * Asynchronne vygeneruje podepsanou texturu (value + signature) pres MineSkin API
-     * a ulozi novy skin do skins.yml bez zatizeni hlavniho vlakna.
-     */
-    public CompletableFuture<Boolean> addSkinAsync(String rawDisplayName, String urlString, PlayerTextures.SkinModel model) {
+    public CompletableFuture<Boolean> addSkinAsync(String rawDisplayName, String urlString,
+                                                   PlayerTextures.SkinModel model, String permission) {
         String cleanId = sanitizeId(rawDisplayName);
         if (skins.containsKey(cleanId)) {
             return CompletableFuture.completedFuture(false);
@@ -180,7 +189,7 @@ public class SkinManager {
         return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
                 .thenApply(response -> {
                     if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                        plugin.getLogger().warning("MineSkin API vratilo HTTP " + response.statusCode() + ": " + response.body());
+                        plugin.getLogger().warning("MineSkin API vrátilo HTTP " + response.statusCode() + ": " + response.body());
                         return false;
                     }
 
@@ -197,14 +206,14 @@ public class SkinManager {
                         return false;
                     }
 
-                    SkinData skinData = new SkinData(cleanId, rawDisplayName, urlString, model, value, signature);
+                    SkinData skinData = new SkinData(cleanId, rawDisplayName, urlString, model, value, signature, permission);
                     skins.put(cleanId, skinData);
                     signedPropertyCache.put(cleanId, new ProfileProperty("textures", value, signature));
                     saveSkinsSync();
                     return true;
                 })
                 .exceptionally(ex -> {
-                    plugin.getLogger().warning("Chyba pri komunikaci s MineSkin API: " + ex.getMessage());
+                    plugin.getLogger().warning("Chyba při komunikaci s MineSkin API: " + ex.getMessage());
                     return false;
                 });
     }
@@ -310,9 +319,6 @@ public class SkinManager {
         }, 2L);
     }
 
-    /**
-     * Obnovi vzhled hrace jak pro nej samotneho, tak pro ostatni hrace na serveru.
-     */
     private void refreshPlayerVisual(Player player) {
         if (!refreshMethodResolved) {
             refreshMethodResolved = true;
@@ -332,7 +338,6 @@ public class SkinManager {
             }
         }
 
-        // Bezpecny fallback, pokud refreshPlayer neni dostupny
         for (Player online : Bukkit.getOnlinePlayers()) {
             if (!online.equals(player) && online.canSee(player)) {
                 online.hidePlayer(plugin, player);
