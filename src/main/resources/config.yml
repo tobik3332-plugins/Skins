@@ -1,66 +1,66 @@
 # ============================================================
-#                    SKINS - HLAVNI KONFIGURACE
+#                    SKINS - HLAVNÍ KONFIGURACE
 # ============================================================
-# Podporovane formaty barev:
-#  - Klasicke & kody (&a, &l, &7...)
+# Podporované formáty barev:
+#  - Klasické & kódy (&a, &l, &7...)
 #  - HEX barvy (&#FF5555 nebo <#FF5555>)
 #  - MiniMessage (<gradient:#ff0000:#00ff00>Text</gradient>)
-# Vychozi texty jsou psany v & kodech.
+# Výchozí texty jsou psány v & kódech.
 #
 # Podpora NEXO:
-#  - Kdekoliv u materialu nebo zvuku lze pouzit prefix "nexo-"
-#    napr. material: "nexo-my_custom_item"
-#    napr. sound: "nexo-custom_sound"
+#  - Kdekoliv u materiálu nebo zvuku lze použít prefix "nexo-"
+#    např. material: "nexo-my_custom_item"
+#    např. sound: "nexo-custom_sound"
 # ============================================================
 
 messages:
   prefix: "&8[&bSkins&8] &7"
-  no-permission: "&cNa toto nemas dostatecna opravneni!"
-  player-only: "&cTento prikaz muze pouzit pouze hrac ve hre."
-  player-not-found: "&cHrac &e%player% &cnebyl nalezen nebo neni online."
-  reload-success: "&aPlugin Skins byl uspesne znovu nacten!"
-  skin-set-self: "&aTvuj skin byl zmenen na &e%skin%&a."
-  skin-set-other: "&aNastavil jsi skin &e%skin% &ahraci &f%player%&a."
-  skin-cleared-self: "&aTvuj skin byl vracen na vychozi."
-  skin-cleared-other: "&aVratil jsi vychozi skin hraci &f%player%&a."
+  no-permission: "&cNa toto nemáš dostatečná oprávnění!"
+  player-only: "&cTento příkaz může použít pouze hráč ve hře."
+  player-not-found: "&cHráč &e%player% &cnebyl nalezen nebo není online."
+  reload-success: "&aPlugin Skins byl úspěšně znovu načten!"
+  skin-set-self: "&aTvůj skin byl změněn na &e%skin%&a."
+  skin-set-other: "&aNastavil jsi skin &e%skin% &ahráči &f%player%&a."
+  skin-cleared-self: "&aTvůj skin byl vrácen na výchozí."
+  skin-cleared-other: "&aVrátil jsi výchozí skin hráči &f%player%&a."
   skin-not-found: "&cSkin s ID &e%skin% &cneexistuje."
-  skin-added: "&aSkin &e%skin% &7(&f%model%&7) &abyl uspesne pridan!"
-  skin-already-exists: "&cSkin s ID &e%skin% &cuz existuje!"
-  invalid-url: "&cNeplatna URL! Zadej platnou odkazujici adresu na texturu (napr. https://textures.minecraft.net/texture/...)."
-  invalid-model: "&cNeplatny typ modelu! Pouzij &eslim &cnebo &eclassic&c."
-  delete-confirm: "&eOpravdu chces smazat skin &c%skin%&e? Napis prikaz &c/askin delete %skin% &eznovu do &c5 sekund &epro potvrzeni."
-  delete-success: "&aSkin &e%skin% &abyl trvale smazan."
-  delete-expired: "&7Potvrzeni pro smazani skinu &e%skin% &7vyprselo."
-  rename-prompt: "&eNapis do chatu novy nazev (podporuje & barvy) pro skin &f%skin%&e, nebo napis &ccancel &epro zruseni."
-  rename-success: "&aNazev skinu &f%skin% &abyl zmenen na &r%display%&a."
-  rename-cancelled: "&cPrejmenovani skinu bylo zruseno."
-  favorite-added: "&aSkin &e%skin% &abyl pridan do oblibenych."
-  favorite-removed: "&eSkin &e%skin% &ebyl odebran z oblibenych."
-  list-header: "&8&m----------------------------------------\n&b&lDostupne skiny &7(%count%):"
+  skin-added: "&aSkin &e%skin% &7(&f%model%&7) &abyl úspěšně přidán!"
+  skin-already-exists: "&cSkin s ID &e%skin% &cuž existuje!"
+  invalid-url: "&cNeplatná URL! Zadej platnou adresu na texturu (např. https://textures.minecraft.net/texture/...)."
+  invalid-model: "&cNeplatný typ modelu! Použij &eslim &cnebo &eclassic&c."
+  delete-confirm: "&eOpravdu chceš smazat skin &c%skin%&e? Napiš příkaz &c/askin delete %skin% &eznovu do &c5 sekund &epro potvrzení."
+  delete-success: "&aSkin &e%skin% &abyl trvale smazán."
+  delete-expired: "&7Potvrzení pro smazání skinu &e%skin% &7vypršelo."
+  rename-prompt: "&eNapiš do chatu nový název (podporuje & barvy) pro skin &f%skin%&e, nebo napiš &ccancel &epro zrušení."
+  rename-success: "&aNázev skinu &f%skin% &abyl změněn na &r%display%&a."
+  rename-cancelled: "&cPřejmenování skinu bylo zrušeno."
+  favorite-added: "&aSkin &e%skin% &abyl přidán do oblíbených."
+  favorite-removed: "&eSkin &e%skin% &ebyl odebrán z oblíbených."
+  list-header: "&8&m----------------------------------------\n&b&lDostupné skiny &7(%count%):"
   list-footer: "&8&m----------------------------------------"
-  list-empty: "&7Zatim nejsou pridany zadne skiny."
+  list-empty: "&7Zatím nejsou přidány žádné skiny."
   list-entry-format: " &8- &r%display% &8(&7ID: &f%id% &8| &7%model%&8) "
   list-pencil-icon: "&e[✎]"
-  list-pencil-hover: "&eKlikni pro upravu nazvu skinu"
+  list-pencil-hover: "&eKlikni pro úpravu názvu skinu"
   list-trash-icon: "&c[🗑]"
-  list-trash-hover: "&cKlikni pro smazani skinu"
-  usage-skin: "&cPouziti: /skin <set|clear> [skin] [hrac]"
-  usage-askin: "&cPouziti: /askin <reload|addskin|list|delete>"
-  usage-addskin: "&cPouziti: /askin addskin <nazev> <url> <slim|classic>"
-  usage-delete: "&cPouziti: /askin delete <id_skinu>"
+  list-trash-hover: "&cKlikni pro smazání skinu"
+  usage-skin: "&cPoužití: /skin <set|clear> [skin] [hráč]"
+  usage-askin: "&cPoužití: /askin <reload|addskin|list|delete>"
+  usage-addskin: "&cPoužití: /askin addskin <název> <url> <slim|classic>"
+  usage-delete: "&cPoužití: /askin delete <id_skinu>"
 
 # ============================================================
-#                        NASTAVENI GUI
+#                        NASTAVENÍ GUI
 # ============================================================
 gui:
-  # Zvuk prehrany hraci pri zmene nebo sundani skinu (podporuje i nexo-<id>)
+  # Zvuk přehraný hráči při změně nebo sundání skinu (podporuje i nexo-<id>)
   skin-change-sound:
     enabled: true
     sound: "ENTITY_EXPERIENCE_ORB_PICKUP"
     volume: 1.0
     pitch: 1.2
 
-  # 1. DEFAULTNI (HLAVNI) GUI - otevre se prikazem /skins
+  # 1. DEFAULTNÍ (HLAVNÍ) GUI - otevře se příkazem /skins
   main:
     title: "&8» &b&lMenu Skiny"
     size: 27
@@ -73,54 +73,50 @@ gui:
       favorites-button:
         slot: 11
         material: "NETHER_STAR"
-        name: "&e&lOblibene skiny"
+        name: "&e&lOblíbené skiny"
         lore:
-          - "&7Zobrazit tve ulozene"
-          - "&7oblibene skiny."
+          - "&7Zobrazit tvé uložené"
+          - "&7oblíbené skiny."
           - ""
-          - "&eKlikni pro otevreni"
+          - "&eKlikni pro otevření"
       database-button:
         slot: 15
         material: "PLAYER_HEAD"
-        name: "&b&lDatabaze skinu"
+        name: "&b&lDatabáze skinů"
         lore:
-          - "&7Prohledat vsechny dostupne"
+          - "&7Procházet všechny dostupné"
           - "&7skiny na serveru."
           - ""
-          - "&bKlikni pro otevreni"
+          - "&bKlikni pro otevření"
       clear-skin-button:
         slot: 13
         material: "BARRIER"
-        name: "&c&lSundat aktualni skin"
+        name: "&c&lSundat aktuální skin"
         lore:
-          - "&7Vrati ti tvuj puvodni"
-          - "&7vychozi skin."
+          - "&7Vrátí ti tvůj původní"
+          - "&7výchozí skin."
           - ""
-          - "&cKlikni pro obnoveni"
-        # Akce po kliknuti:
-        # run-as-console-silent: provede prikaz s pravy konzole bez vypisu do konzole serveru
-        # close-gui: true/false
+          - "&cKlikni pro obnovení"
         action:
           run-as-console-silent: true
           command: "skin clear %player%"
           close-gui: true
 
-    # Vlastni (custom) polozky v hlavnim GUI
     custom-items:
       example-info:
         enabled: false
         slot: 22
         material: "BOOK"
-        name: "&a&lNapoveda"
+        name: "&a&lNápověda"
         lore:
-          - "&7Klikni pro zobrazeni info."
-        command: "say Hrac %player% otevrel napovedu!"
+          - "&7Klikni pro zobrazení info."
+        command: "say Hráč %player% otevřel nápovědu!"
         run-as-console-silent: true
         close-gui: true
 
   # 2. FAVORITE SKINS GUI
   favorites:
-    title: "&8» &e&lOblibene skiny &7(Strana %page%)"
+    title: "&8» &e&lOblíbené skiny &7(Strana %page%)"
     size: 54
     skin-slots: [10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34]
     skin-item:
@@ -129,8 +125,8 @@ gui:
         - "&7ID: &f%id%"
         - "&7Model: &f%model%"
         - ""
-        - "&aLevy klik &7- Nasadit skin"
-        - "&cPravy klik &7- Odebrat z oblibenych"
+        - "&aLevý klik &7- Nasadit skin"
+        - "&cPravý klik &7- Odebrat z oblíbených"
     fill-empty:
       enabled: true
       material: "BLACK_STAINED_GLASS_PANE"
@@ -140,24 +136,24 @@ gui:
       back-button:
         slot: 49
         material: "ARROW"
-        name: "&c&lZpet do hlavniho menu"
+        name: "&c&lZpět do hlavního menu"
         lore:
-          - "&7Klikni pro navrat"
+          - "&7Klikni pro návrat"
       previous-page:
         slot: 45
         material: "PAPER"
-        name: "&e« Predchozi strana"
+        name: "&e« Předchozí strana"
         lore: []
       next-page:
         slot: 53
         material: "PAPER"
-        name: "&eDalsi strana »"
+        name: "&eDalší strana »"
         lore: []
     custom-items: {}
 
-  # 3. SKINS DATABAZE GUI
+  # 3. SKINS DATABÁZE GUI
   database:
-    title: "&8» &b&lDatabaze skinu &7(Strana %page%)"
+    title: "&8» &b&lDatabáze skinů &7(Strana %page%)"
     size: 54
     skin-slots: [10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34]
     skin-item:
@@ -165,10 +161,10 @@ gui:
       lore:
         - "&7ID: &f%id%"
         - "&7Model: &f%model%"
-        - "&7Oblibeny: %favorite_status%"
+        - "&7Oblíbený: %favorite_status%"
         - ""
-        - "&aLevy klik &7- Nasadit skin"
-        - "&ePravy klik &7- Pridat/Odebrat z oblibenych"
+        - "&aLevý klik &7- Nasadit skin"
+        - "&ePravý klik &7- Přidat/Odebrat z oblíbených"
     favorite-yes: "&aAno ★"
     favorite-no: "&7Ne ☆"
     fill-empty:
@@ -180,17 +176,17 @@ gui:
       back-button:
         slot: 49
         material: "ARROW"
-        name: "&c&lZpet do hlavniho menu"
+        name: "&c&lZpět do hlavního menu"
         lore:
-          - "&7Klikni pro navrat"
+          - "&7Klikni pro návrat"
       previous-page:
         slot: 45
         material: "PAPER"
-        name: "&e« Predchozi strana"
+        name: "&e« Předchozí strana"
         lore: []
       next-page:
         slot: 53
         material: "PAPER"
-        name: "&eDalsi strana »"
+        name: "&eDalší strana »"
         lore: []
     custom-items: {}
