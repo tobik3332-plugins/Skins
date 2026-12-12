@@ -6,6 +6,7 @@ import cz.skins.util.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
+import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -95,16 +96,27 @@ public class AskinCommand implements CommandExecutor, TabCompleter {
             return;
         }
 
-        boolean added = plugin.getSkinManager().addSkin(rawName, urlStr, model);
-        if (!added) {
+        if (plugin.getSkinManager().skinExists(rawName)) {
             send(sender, plugin.getConfig().getString("messages.skin-already-exists", "")
                     .replace("%skin%", TextUtil.stripColors(rawName)));
             return;
         }
 
-        send(sender, plugin.getConfig().getString("messages.skin-added", "")
-                .replace("%skin%", rawName)
-                .replace("%model%", model.name().toLowerCase(Locale.ROOT)));
+        send(sender, plugin.getConfig().getString("messages.skin-generating", "")
+                .replace("%skin%", rawName));
+
+        plugin.getSkinManager().addSkinAsync(rawName, urlStr, model).thenAccept(success ->
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (success) {
+                        send(sender, plugin.getConfig().getString("messages.skin-added", "")
+                                .replace("%skin%", rawName)
+                                .replace("%model%", model.name().toLowerCase(Locale.ROOT)));
+                    } else {
+                        send(sender, plugin.getConfig().getString("messages.skin-generate-failed", "")
+                                .replace("%skin%", rawName));
+                    }
+                })
+        );
     }
 
     private void handleList(CommandSender sender) {
