@@ -73,7 +73,6 @@ public class AskinCommand implements CommandExecutor, TabCompleter {
         String urlStr = args[2];
         String modelStr = args[3];
 
-        // Overeni platnosti URL (primarne textures.minecraft.net)
         try {
             URI uri = URI.create(urlStr);
             if (uri.getScheme() == null || (!uri.getScheme().equalsIgnoreCase("http") && !uri.getScheme().equalsIgnoreCase("https"))
@@ -126,9 +125,9 @@ public class AskinCommand implements CommandExecutor, TabCompleter {
 
         String entryFmt = plugin.getConfig().getString("messages.list-entry-format", " - %display% (%id%) ");
         String pencilText = plugin.getConfig().getString("messages.list-pencil-icon", "&e[✎]");
-        String pencilHover = plugin.getConfig().getString("messages.list-pencil-hover", "&eUpravit nazev");
+        String pencilHover = plugin.getConfig().getString("messages.list-pencil-hover", "&eKlikni pro úpravu názvu skinu");
         String trashText = plugin.getConfig().getString("messages.list-trash-icon", "&c[🗑]");
-        String trashHover = plugin.getConfig().getString("messages.list-trash-hover", "&cSmazat skin");
+        String trashHover = plugin.getConfig().getString("messages.list-trash-hover", "&cKlikni pro smazání skinu");
 
         for (SkinData skin : all) {
             String lineText = entryFmt
@@ -176,7 +175,6 @@ public class AskinCommand implements CommandExecutor, TabCompleter {
             return;
         }
 
-        // Konzole maze rovnou, hrac musi potvrdit do 5 sekund
         if (!(sender instanceof Player player)) {
             plugin.getSkinManager().deleteSkin(skin.getId());
             send(sender, plugin.getConfig().getString("messages.delete-success", "")
@@ -244,7 +242,7 @@ public class AskinCommand implements CommandExecutor, TabCompleter {
                 return filter(completions, args[1]);
             }
             if (sub.equals("addskin") && sender.hasPermission("skins.admin.add")) {
-                return List.of("<nazev_skinu>");
+                return List.of("<název_skinu>");
             }
         }
 
