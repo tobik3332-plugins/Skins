@@ -16,6 +16,7 @@
 messages:
   prefix: "&8[&bSkins&8] &7"
   no-permission: "&cNa toto nemáš dostatečná oprávnění!"
+  no-skin-permission: "&cNemáš oprávnění použít skin &e%skin%&c!"
   player-only: "&cTento příkaz může použít pouze hráč ve hře."
   player-not-found: "&cHráč &e%player% &cnebyl nalezen nebo není online."
   reload-success: "&aPlugin Skins byl úspěšně znovu načten!"
@@ -26,6 +27,7 @@ messages:
   skin-not-found: "&cSkin s ID &e%skin% &cneexistuje."
   skin-generating: "&eGeneruji podepsanou texturu pro skin &f%skin%&e, prosím čekej..."
   skin-added: "&aSkin &e%skin% &7(&f%model%&7) &abyl úspěšně podepsán a přidán!"
+  skin-added-perm: "&aSkin &e%skin% &7(&f%model%&7) &abyl přidán s permisi &f%permission%&a!"
   skin-generate-failed: "&cNepodařilo se vygenerovat podpis skinu přes MineSkin API (zkontroluj URL nebo to zkus za chvíli)."
   skin-already-exists: "&cSkin s ID &e%skin% &cuž existuje!"
   invalid-url: "&cNeplatná URL! Zadej platnou adresu na texturu (např. https://textures.minecraft.net/texture/...)."
@@ -48,7 +50,7 @@ messages:
   list-trash-hover: "&cKlikni pro smazání skinu"
   usage-skin: "&cPoužití: /skin <set|clear> [skin] [hráč]"
   usage-askin: "&cPoužití: /askin <reload|addskin|list|delete>"
-  usage-addskin: "&cPoužití: /askin addskin <název> <url> <slim|classic>"
+  usage-addskin: "&cPoužití: /askin addskin <název> <url> <slim|classic> [permise]"
   usage-delete: "&cPoužití: /askin delete <id_skinu>"
 
 # ============================================================
@@ -126,6 +128,7 @@ gui:
       lore:
         - "&7ID: &f%id%"
         - "&7Model: &f%model%"
+        - "&7Přístup: %access_status%"
         - ""
         - "&aLevý klik &7- Nasadit skin"
         - "&cPravý klik &7- Odebrat z oblíbených"
@@ -164,9 +167,12 @@ gui:
         - "&7ID: &f%id%"
         - "&7Model: &f%model%"
         - "&7Oblíbený: %favorite_status%"
+        - "&7Přístup: %access_status%"
         - ""
         - "&aLevý klik &7- Nasadit skin"
         - "&ePravý klik &7- Přidat/Odebrat z oblíbených"
+    access-allowed: "&aDostupný"
+    access-denied: "&cVyžaduje permisi"
     favorite-yes: "&aAno ★"
     favorite-no: "&7Ne ☆"
     fill-empty:
