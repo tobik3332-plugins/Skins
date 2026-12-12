@@ -2,6 +2,8 @@ package cz.skins.manager;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
 import com.destroystokyo.paper.profile.ProfileProperty;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import cz.skins.SkinsPlugin;
 import cz.skins.model.SkinData;
 import cz.skins.util.TextUtil;
@@ -15,9 +17,12 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.net.URI;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class SkinManager {
@@ -25,9 +30,10 @@ public class SkinManager {
     private final SkinsPlugin plugin;
     private final File skinsFile;
     private final File playerDataFolder;
+    private final HttpClient httpClient;
 
     private final Map<String, SkinData> skins = new LinkedHashMap<>();
-    private final Map<String, ProfileProperty> texturePropertyCache = new ConcurrentHashMap<>();
+    private final Map<String, ProfileProperty> signedPropertyCache = new ConcurrentHashMap<>();
     private final Map<UUID, String> activePlayerSkins = new ConcurrentHashMap<>();
     private final Map<UUID, Set<String>> playerFavorites = new ConcurrentHashMap<>();
     private final Map<UUID, Set<ProfileProperty>> originalTextures = new ConcurrentHashMap<>();
@@ -42,6 +48,9 @@ public class SkinManager {
         this.plugin = plugin;
         this.skinsFile = new File(plugin.getDataFolder(), "skins.yml");
         this.playerDataFolder = new File(plugin.getDataFolder(), "playerdata");
+        this.httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(10))
+                .build();
         if (!playerDataFolder.exists()) {
             playerDataFolder.mkdirs();
         }
@@ -53,7 +62,7 @@ public class SkinManager {
             plugin.saveResource("skins.yml", false);
         }
         skins.clear();
-        texturePropertyCache.clear();
+        signedPropertyCache.clear();
         YamlConfiguration config = YamlConfiguration.loadConfiguration(skinsFile);
         ConfigurationSection section = config.getConfigurationSection("skins");
         if (section != null) {
@@ -61,32 +70,27 @@ public class SkinManager {
                 String displayName = section.getString(key + ".display-name", key);
                 String url = section.getString(key + ".url", "");
                 String modelStr = section.getString(key + ".model", "CLASSIC");
+                String value = section.getString(key + ".value", "");
+                String signature = section.getString(key + ".signature", "");
                 PlayerTextures.SkinModel model = "SLIM".equalsIgnoreCase(modelStr)
                         ? PlayerTextures.SkinModel.SLIM
                         : PlayerTextures.SkinModel.CLASSIC;
-                SkinData data = new SkinData(key, displayName, url, model);
+                SkinData data = new SkinData(key, displayName, url, model, value, signature);
                 skins.put(key.toLowerCase(Locale.ROOT), data);
-                buildTextureProperty(data);
+                if (data.hasSignedTexture()) {
+                    signedPropertyCache.put(key.toLowerCase(Locale.ROOT),
+                            new ProfileProperty("textures", value, signature));
+                }
             }
         }
     }
 
-    private ProfileProperty buildTextureProperty(SkinData skinData) {
-        String cacheKey = skinData.getUrl() + "|" + skinData.getModel().name();
-        return texturePropertyCache.computeIfAbsent(cacheKey, k -> {
-            long timestamp = System.currentTimeMillis();
-            String modelMeta = skinData.getModel() == PlayerTextures.SkinModel.SLIM
-                    ? ",\"metadata\":{\"model\":\"slim\"}"
-                    : "";
-            String json = "{\"timestamp\":" + timestamp
-                    + ",\"textures\":{\"SKIN\":{\"url\":\"" + escapeJson(skinData.getUrl()) + "\"" + modelMeta + "}}}";
-            String base64 = Base64.getEncoder().encodeToString(json.getBytes(StandardCharsets.UTF_8));
-            return new ProfileProperty("textures", base64);
-        });
-    }
-
-    private String escapeJson(String s) {
-        return s.replace("\\", "\\\\").replace("\"", "\\\"");
+    public ProfileProperty getSignedProperty(SkinData skinData) {
+        if (!skinData.hasSignedTexture()) {
+            return null;
+        }
+        return signedPropertyCache.computeIfAbsent(skinData.getId().toLowerCase(Locale.ROOT),
+                k -> new ProfileProperty("textures", skinData.getTextureValue(), skinData.getTextureSignature()));
     }
 
     public void saveSkinsAsync() {
@@ -96,6 +100,8 @@ public class SkinManager {
             config.set(path + ".display-name", data.getDisplayName());
             config.set(path + ".url", data.getUrl());
             config.set(path + ".model", data.getModel().name());
+            config.set(path + ".value", data.getTextureValue());
+            config.set(path + ".signature", data.getTextureSignature());
         }
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             try {
@@ -113,6 +119,8 @@ public class SkinManager {
             config.set(path + ".display-name", data.getDisplayName());
             config.set(path + ".url", data.getUrl());
             config.set(path + ".model", data.getModel().name());
+            config.set(path + ".value", data.getTextureValue());
+            config.set(path + ".signature", data.getTextureSignature());
         }
         try {
             config.save(skinsFile);
@@ -130,25 +138,81 @@ public class SkinManager {
         return skins.get(id.toLowerCase(Locale.ROOT));
     }
 
-    public boolean addSkin(String rawDisplayName, String urlString, PlayerTextures.SkinModel model) {
+    public boolean skinExists(String rawDisplayName) {
+        String cleanId = sanitizeId(rawDisplayName);
+        return skins.containsKey(cleanId);
+    }
+
+    private String sanitizeId(String rawDisplayName) {
         String cleanId = TextUtil.stripColors(rawDisplayName)
                 .replaceAll("[^a-zA-Z0-9_-]", "_")
                 .toLowerCase(Locale.ROOT);
         if (cleanId.isBlank()) {
             cleanId = "skin_" + (skins.size() + 1);
         }
+        return cleanId;
+    }
+
+    /**
+     * Asynchronne vygeneruje podepsanou texturu (value + signature) pres MineSkin API
+     * a ulozi novy skin do skins.yml bez zatizeni hlavniho vlakna.
+     */
+    public CompletableFuture<Boolean> addSkinAsync(String rawDisplayName, String urlString, PlayerTextures.SkinModel model) {
+        String cleanId = sanitizeId(rawDisplayName);
         if (skins.containsKey(cleanId)) {
-            return false;
+            return CompletableFuture.completedFuture(false);
         }
-        SkinData data = new SkinData(cleanId, rawDisplayName, urlString, model);
-        skins.put(cleanId, data);
-        buildTextureProperty(data);
-        saveSkinsAsync();
-        return true;
+
+        JsonObject body = new JsonObject();
+        body.addProperty("url", urlString);
+        body.addProperty("variant", model == PlayerTextures.SkinModel.SLIM ? "slim" : "classic");
+        body.addProperty("visibility", 1);
+
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("https://api.mineskin.org/generate/url"))
+                .timeout(Duration.ofSeconds(15))
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json")
+                .header("User-Agent", "SkinsPaperPlugin/1.0")
+                .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
+                .build();
+
+        return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                .thenApply(response -> {
+                    if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                        plugin.getLogger().warning("MineSkin API vratilo HTTP " + response.statusCode() + ": " + response.body());
+                        return false;
+                    }
+
+                    JsonObject root = JsonParser.parseString(response.body()).getAsJsonObject();
+                    JsonObject dataObj = root.getAsJsonObject("data");
+                    if (dataObj == null || !dataObj.has("texture")) {
+                        return false;
+                    }
+                    JsonObject texObj = dataObj.getAsJsonObject("texture");
+                    String value = texObj.get("value").getAsString();
+                    String signature = texObj.get("signature").getAsString();
+
+                    if (value == null || value.isBlank() || signature == null || signature.isBlank()) {
+                        return false;
+                    }
+
+                    SkinData skinData = new SkinData(cleanId, rawDisplayName, urlString, model, value, signature);
+                    skins.put(cleanId, skinData);
+                    signedPropertyCache.put(cleanId, new ProfileProperty("textures", value, signature));
+                    saveSkinsSync();
+                    return true;
+                })
+                .exceptionally(ex -> {
+                    plugin.getLogger().warning("Chyba pri komunikaci s MineSkin API: " + ex.getMessage());
+                    return false;
+                });
     }
 
     public boolean deleteSkin(String id) {
-        SkinData removed = skins.remove(id.toLowerCase(Locale.ROOT));
+        String key = id.toLowerCase(Locale.ROOT);
+        signedPropertyCache.remove(key);
+        SkinData removed = skins.remove(key);
         if (removed != null) {
             saveSkinsAsync();
             return true;
@@ -197,19 +261,17 @@ public class SkinManager {
     }
 
     private boolean applyProfileTexture(Player player, SkinData skinData) {
-        PlayerProfile profile = player.getPlayerProfile();
-        ProfileProperty cachedProp = buildTextureProperty(skinData);
-        profile.setProperty(cachedProp);
-
-        try {
-            PlayerTextures textures = profile.getTextures();
-            URL url = URI.create(skinData.getUrl()).toURL();
-            textures.setSkin(url, skinData.getModel());
-            profile.setTextures(textures);
-        } catch (Exception ignored) {
+        ProfileProperty signedProp = getSignedProperty(skinData);
+        if (signedProp == null) {
+            plugin.getLogger().warning("Skin '" + skinData.getId() + "' nemá podepsanou texturu (value/signature). Přidej ho znovu přes /askin addskin!");
+            return false;
         }
 
+        PlayerProfile profile = player.getPlayerProfile();
+        profile.removeProperty("textures");
+        profile.setProperty(signedProp);
         player.setPlayerProfile(profile);
+
         refreshPlayerVisual(player);
         return true;
     }
@@ -233,9 +295,6 @@ public class SkinManager {
         }
     }
 
-    /**
-     * Lehce obnovi profil/entitu hrace bez zbytecneho zatezovani serveru.
-     */
     public void reapplyActiveSkin(Player player) {
         if (player == null || !player.isOnline()) return;
         String activeId = activePlayerSkins.get(player.getUniqueId());
@@ -251,6 +310,9 @@ public class SkinManager {
         }, 2L);
     }
 
+    /**
+     * Obnovi vzhled hrace jak pro nej samotneho, tak pro ostatni hrace na serveru.
+     */
     private void refreshPlayerVisual(Player player) {
         if (!refreshMethodResolved) {
             refreshMethodResolved = true;
@@ -265,7 +327,16 @@ public class SkinManager {
         if (refreshPlayerMethod != null) {
             try {
                 refreshPlayerMethod.invoke(player);
+                return;
             } catch (Exception ignored) {
+            }
+        }
+
+        // Bezpecny fallback, pokud refreshPlayer neni dostupny
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (!online.equals(player) && online.canSee(player)) {
+                online.hidePlayer(plugin, player);
+                online.showPlayer(plugin, player);
             }
         }
     }
@@ -316,7 +387,8 @@ public class SkinManager {
 
     public void unloadPlayerData(UUID uuid) {
         String activeId = activePlayerSkins.remove(uuid);
-        List<String> favs = new ArrayList<>(playerFavorites.remove(uuid) != null ? playerFavorites.get(uuid) : Set.of());
+        Set<String> removedFavs = playerFavorites.remove(uuid);
+        List<String> favs = removedFavs != null ? new ArrayList<>(removedFavs) : List.of();
         originalTextures.remove(uuid);
         pendingDeletes.remove(uuid);
         pendingRenames.remove(uuid);
