@@ -88,6 +88,11 @@ public class SkinCommand implements CommandExecutor, TabCompleter {
                     send(sender, plugin.getConfig().getString("messages.no-permission", ""));
                     return true;
                 }
+                if (!plugin.getSkinManager().canUseSkin(player, skin)) {
+                    send(player, plugin.getConfig().getString("messages.no-skin-permission", "")
+                            .replace("%skin%", skin.getDisplayName()));
+                    return true;
+                }
                 if (plugin.getSkinManager().applySkin(player, skin, true)) {
                     send(player, plugin.getConfig().getString("messages.skin-set-self", "")
                             .replace("%skin%", skin.getDisplayName()));
@@ -135,8 +140,12 @@ public class SkinCommand implements CommandExecutor, TabCompleter {
         if (args.length == 2) {
             String sub = args[0].toLowerCase(Locale.ROOT);
             if (sub.equals("set") && (sender.hasPermission("skins.set") || sender.hasPermission("skins.admin.set"))) {
+                Player player = sender instanceof Player p ? p : null;
                 for (SkinData skin : plugin.getSkinManager().getAllSkins()) {
-                    completions.add(skin.getId());
+                    if (player == null || sender.hasPermission("skins.admin.set")
+                            || plugin.getSkinManager().canUseSkin(player, skin)) {
+                        completions.add(skin.getId());
+                    }
                 }
                 return filter(completions, args[1]);
             }
