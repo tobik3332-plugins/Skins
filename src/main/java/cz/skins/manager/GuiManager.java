@@ -1,6 +1,7 @@
 package cz.skins.manager;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
+import com.destroystokyo.paper.profile.ProfileProperty;
 import cz.skins.SkinsPlugin;
 import cz.skins.model.SkinData;
 import cz.skins.util.TextUtil;
@@ -16,10 +17,8 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.persistence.PersistentDataType;
-import org.bukkit.profile.PlayerTextures;
 import org.jetbrains.annotations.NotNull;
 
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -73,7 +72,6 @@ public class GuiManager {
     }
 
     public void reloadCache() {
-        // Konfigurace se cte primo z Bukkit FileConfiguration cache v pameti
     }
 
     public NamespacedKey getActionKey() {
@@ -88,8 +86,6 @@ public class GuiManager {
         return customKey;
     }
 
-    // --- 1. MAIN GUI ---
-
     public void openMainGui(Player player) {
         ConfigurationSection sec = plugin.getConfig().getConfigurationSection("gui.main");
         if (sec == null) return;
@@ -102,20 +98,14 @@ public class GuiManager {
 
         fillEmptySlots(inv, sec.getConfigurationSection("fill-empty"));
 
-        // Tlacitko Oblibene
         placeMenuButton(inv, sec.getConfigurationSection("items.favorites-button"), "OPEN_FAVORITES", null);
-        // Tlacitko Databaze
         placeMenuButton(inv, sec.getConfigurationSection("items.database-button"), "OPEN_DATABASE", null);
-        // Tlacitko Sundat skin
         placeMenuButton(inv, sec.getConfigurationSection("items.clear-skin-button"), "CLEAR_SKIN", null);
 
-        // Vlastni custom polozky
         placeCustomItems(inv, sec.getConfigurationSection("custom-items"), "gui.main.custom-items");
 
         player.openInventory(inv);
     }
-
-    // --- 2. FAVORITES GUI ---
 
     public void openFavoritesGui(Player player, int page) {
         ConfigurationSection sec = plugin.getConfig().getConfigurationSection("gui.favorites");
@@ -124,8 +114,6 @@ public class GuiManager {
         List<SkinData> favorites = plugin.getSkinManager().getFavoriteSkins(player.getUniqueId());
         openPagedSkinGui(player, GuiType.FAVORITES, sec, favorites, page, "gui.favorites.custom-items");
     }
-
-    // --- 3. DATABASE GUI ---
 
     public void openDatabaseGui(Player player, int page) {
         ConfigurationSection sec = plugin.getConfig().getConfigurationSection("gui.database");
@@ -158,7 +146,6 @@ public class GuiManager {
 
         fillEmptySlots(inv, sec.getConfigurationSection("fill-empty"));
 
-        // Vyplneni skin hlav
         int startIndex = (page - 1) * perPage;
         for (int i = 0; i < perPage; i++) {
             int dataIndex = startIndex + i;
@@ -171,7 +158,6 @@ public class GuiManager {
             inv.setItem(slot, buildSkinHead(player, skin, sec));
         }
 
-        // Navigacni tlacitka (Zpet do hlavniho menu, Predchozi/Dalsi strana)
         placeMenuButton(inv, sec.getConfigurationSection("navigation.back-button"), "BACK_MAIN", null);
         if (page > 1) {
             placeMenuButton(inv, sec.getConfigurationSection("navigation.previous-page"), "PREV_PAGE", null);
@@ -180,7 +166,6 @@ public class GuiManager {
             placeMenuButton(inv, sec.getConfigurationSection("navigation.next-page"), "NEXT_PAGE", null);
         }
 
-        // Vlastni custom polozky
         placeCustomItems(inv, sec.getConfigurationSection("custom-items"), customPath);
 
         player.openInventory(inv);
@@ -190,13 +175,11 @@ public class GuiManager {
         ItemStack head = new ItemStack(Material.PLAYER_HEAD);
         SkullMeta meta = (SkullMeta) head.getItemMeta();
         if (meta != null) {
-            try {
+            ProfileProperty signedProp = plugin.getSkinManager().getSignedProperty(skin);
+            if (signedProp != null) {
                 PlayerProfile profile = Bukkit.createProfile(UUID.randomUUID(), "SkinPreview");
-                PlayerTextures textures = profile.getTextures();
-                textures.setSkin(URI.create(skin.getUrl()).toURL(), skin.getModel());
-                profile.setTextures(textures);
+                profile.setProperty(signedProp);
                 meta.setPlayerProfile(profile);
-            } catch (Exception ignored) {
             }
 
             boolean isFav = plugin.getSkinManager().isFavorite(viewer.getUniqueId(), skin.getId());
@@ -249,7 +232,7 @@ public class GuiManager {
 
         ItemStack item = buildConfiguredItem(
                 btnSec.getString("material", "STONE"),
-                btnSec.getString("name", "&fTlacitko"),
+                btnSec.getString("name", "&fTlačítko"),
                 btnSec.getStringList("lore")
         );
         ItemMeta meta = item.getItemMeta();
