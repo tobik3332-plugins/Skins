@@ -1,0 +1,48 @@
+name: Skins
+version: '${project.version}'
+main: cz.skins.SkinsPlugin
+api-version: '1.21'
+softdepend: [Nexo]
+authors: [Custom]
+description: Lightweight skin manager with GUI, playerdata persistence and Nexo support.
+
+commands:
+  skins:
+    description: Otevre hlavni GUI se skiny
+    usage: /skins
+    permission: skins.gui
+  skin:
+    description: Nastavi nebo resetuje skin hrace
+    usage: /skin <set|clear> [skin] [player]
+  askin:
+    description: Administrace pluginu Skins
+    usage: /askin <reload|addskin|list|delete|rename>
+
+permissions:
+  skins.gui:
+    description: Povoli otevrit /skins GUI
+    default: true
+  skins.set:
+    description: Povoli nastavit si vlastni skin pres /skin set
+    default: true
+  skins.admin.set:
+    description: Povoli nastavit skin jinemu hraci pres /skin set <skin> <player>
+    default: op
+  skins.clear:
+    description: Povoli resetovat si svuj skin pres /skin clear
+    default: true
+  skins.admin.clear:
+    description: Povoli resetovat skin jinemu hraci pres /skin clear <player>
+    default: op
+  skins.reload:
+    description: Povoli reloadovat plugin pres /askin reload
+    default: op
+  skins.admin.add:
+    description: Povoli pridat novy skin pres /askin addskin
+    default: op
+  skins.admin.list:
+    description: Povoli zobrazit seznam skinu pres /askin list
+    default: op
+  skins.admin.delete:
+    description: Povoli smazat skin pres /askin delete
+    default: op
