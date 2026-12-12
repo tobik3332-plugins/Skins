@@ -187,13 +187,18 @@ public class GuiManager {
             String favNo = plugin.getConfig().getString("gui.database.favorite-no", "&7Ne");
             String favStatus = isFav ? favYes : favNo;
 
+            boolean canUse = plugin.getSkinManager().canUseSkin(viewer, skin);
+            String accessAllowed = plugin.getConfig().getString("gui.database.access-allowed", "&aDostupný");
+            String accessDenied = plugin.getConfig().getString("gui.database.access-denied", "&cVyžaduje permisi");
+            String accessStatus = canUse ? accessAllowed : accessDenied;
+
             String nameTpl = guiSec.getString("skin-item.name", "&r%display%");
-            meta.displayName(TextUtil.parse(replacePlaceholders(nameTpl, skin, favStatus)));
+            meta.displayName(TextUtil.parse(replacePlaceholders(nameTpl, skin, favStatus, accessStatus)));
 
             List<String> rawLore = guiSec.getStringList("skin-item.lore");
             List<Component> lore = new ArrayList<>(rawLore.size());
             for (String line : rawLore) {
-                lore.add(TextUtil.parse(replacePlaceholders(line, skin, favStatus)));
+                lore.add(TextUtil.parse(replacePlaceholders(line, skin, favStatus, accessStatus)));
             }
             meta.lore(lore);
 
@@ -204,12 +209,13 @@ public class GuiManager {
         return head;
     }
 
-    private String replacePlaceholders(String text, SkinData skin, String favStatus) {
+    private String replacePlaceholders(String text, SkinData skin, String favStatus, String accessStatus) {
         return text
                 .replace("%display%", skin.getDisplayName())
                 .replace("%id%", skin.getId())
                 .replace("%model%", skin.getModel().name().toLowerCase())
-                .replace("%favorite_status%", favStatus);
+                .replace("%favorite_status%", favStatus)
+                .replace("%access_status%", accessStatus);
     }
 
     private void fillEmptySlots(Inventory inv, ConfigurationSection fillSec) {
